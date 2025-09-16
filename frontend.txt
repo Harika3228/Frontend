@@ -1,0 +1,335 @@
+src/
+├── components/
+│   ├── UserCard.js
+│   ├── UserForm.js
+│   └── Navbar.js
+├── context/
+│   └── UserContext.js
+├── pages/
+│   ├── Dashboard.js
+│   └── UserDetails.js
+├── App.js
+├── index.js
+└── styles.css (or use Tailwind classes directly)
+
+
+
+// src/context/UserContext.js
+import React, { createContext, useState } from 'react';
+
+export const UserContext = createContext();
+
+export const UserProvider = ({ children }) => {
+    const [users, setUsers] = useState([]);
+
+    return (
+        <UserContext.Provider value={{ users, setUsers }}>
+            {children}
+        </UserContext.Provider>
+    );
+};
+
+
+
+// src/index.js
+import React from 'react';
+import ReactDOM from 'react-dom/client';
+import App from './App';
+import { UserProvider } from './context/UserContext';
+import { BrowserRouter } from 'react-router-dom';
+
+const root = ReactDOM.createRoot(document.getElementById('root'));
+root.render(
+    <BrowserRouter>
+        <UserProvider>
+            <App />
+        </UserProvider>
+    </BrowserRouter>
+);
+
+
+
+// src/App.js
+import React from 'react';
+import { Routes, Route } from 'react-router-dom';
+import Dashboard from './pages/Dashboard';
+import UserDetails from './pages/UserDetails';
+import Navbar from './components/Navbar';
+
+function App() {
+  return (
+    <div>
+      <Navbar />
+      <Routes>
+        <Route path="/" element={<Dashboard />} />
+        <Route path="/user/:id" element={<UserDetails />} />
+      </Routes>
+    </div>
+  );
+}
+
+export default App;
+
+
+
+// src/components/Navbar.js
+import React from 'react';
+import { Link } from 'react-router-dom';
+
+const Navbar = () => {
+    return (
+        <nav className="bg-blue-600 p-4 text-white">
+            <Link to="/" className="font-bold">User Dashboard</Link>
+        </nav>
+    );
+};
+
+export default Navbar;
+
+
+// src/pages/Dashboard.js
+import React, { useContext, useEffect, useState } from 'react';
+import { UserContext } from '../context/UserContext';
+import axios from 'axios';
+import UserCard from '../components/UserCard';
+import UserForm from '../components/UserForm';
+
+const Dashboard = () => {
+    const { users, setUsers } = useContext(UserContext);
+    const [searchTerm, setSearchTerm] = useState("");
+
+    useEffect(() => {
+        if (users.length === 0) {
+            axios.get('https://jsonplaceholder.typicode.com/users')
+                .then(response => setUsers(response.data))
+                .catch(error => console.error('Error fetching users', error));
+        }
+    }, [users, setUsers]);
+
+    const filteredUsers = users.filter(user =>
+        user.name.toLowerCase().includes(searchTerm.toLowerCase())
+    );
+
+    return (
+        <div className="p-4">
+            <UserForm />
+            <input
+                type="text"
+                placeholder="Search by name"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                className="border p-2 mb-4 w-full"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
+                {filteredUsers.map(user => (
+                    <UserCard key={user.id} user={user} />
+                ))}
+            </div>
+        </div>
+    );
+};
+
+export default Dashboard;
+
+
+// src/components/UserCard.js
+import React from 'react';
+import { useNavigate } from 'react-router-dom';
+
+const UserCard = ({ user }) => {
+    const navigate = useNavigate();
+
+    return (
+        <div className="border p-4 rounded shadow hover:bg-gray-100 cursor-pointer"
+             onClick={() => navigate(`/user/${user.id}`)}>
+            <h3 className="font-bold">{user.name}</h3>
+            <p>Email: {user.email}</p>
+            <p>Phone: {user.phone}</p>
+            <p>Company: {user.company?.name}</p>
+        </div>
+    );
+};
+
+export default UserCard;
+
+
+// src/components/UserForm.js
+import React, { useState, useContext } from 'react';
+import { UserContext } from '../context/UserContext';
+
+const UserForm = () => {
+    const { users, setUsers } = useContext(UserContext);
+    const [formData, setFormData] = useState({
+        name: "",
+        email: "",
+        phone: "",
+        company: { name: "" }
+    });
+
+    const handleChange = e => {
+        const { name, value } = e.target;
+        if(name === "company") {
+            setFormData({...formData, company: { name: value }});
+        } else {
+            setFormData({...formData, [name]: value});
+        }
+    };
+
+    const handleSubmit = e => {
+        e.preventDefault();
+        const newUser = {
+            ...formData,
+            id: users.length + 1
+        };
+        setUsers([newUser, ...users]);
+        setFormData({
+            name: "",
+            email: "",
+            phone: "",
+            company: { name: "" }
+        });
+    };
+
+    return (
+        <form onSubmit={handleSubmit} className="mb-4 p-4 border rounded bg-gray-50">
+            <h2 className="font-bold mb-2">Create New User</h2>
+            <input
+                type="text"
+                name="name"
+                placeholder="Name"
+                value={formData.name}
+                onChange={handleChange}
+                className="border p-2 mb-2 w-full"
+                required
+            />
+            <input
+                type="email"
+                name="email"
+                placeholder="Email"
+                value={formData.email}
+                onChange={handleChange}
+                className="border p-2 mb-2 w-full"
+                required
+            />
+            <input
+                type="text"
+                name="phone"
+                placeholder="Phone"
+                value={formData.phone}
+                onChange={handleChange}
+                className="border p-2 mb-2 w-full"
+                required
+            />
+            <input
+                type="text"
+                name="company"
+                placeholder="Company Name"
+                value={formData.company.name}
+                onChange={handleChange}
+                className="border p-2 mb-2 w-full"
+                required
+            />
+            <button type="submit" className="bg-blue-600 text-white p-2 rounded hover:bg-blue-700">
+                Add User
+            </button>
+        </form>
+    );
+};
+
+export default UserForm;
+
+
+// src/pages/UserDetails.js
+import React, { useContext } from 'react';
+import { useParams, Link } from 'react-router-dom';
+import { UserContext } from '../context/UserContext';
+
+const UserDetails = () => {
+    const { id } = useParams();
+    const { users } = useContext(UserContext);
+
+    const user = users.find(u => u.id.toString() === id);
+
+    if (!user) return <div className="p-4">User not found. <Link to="/">Go back</Link></div>;
+
+    return (
+        <div className="p-4">
+            <h2 className="text-2xl font-bold mb-4">{user.name}</h2>
+            <p><strong>Email:</strong> {user.email}</p>
+            <p><strong>Phone:</strong> {user.phone}</p>
+            <p><strong>Company:</strong> {user.company?.name}</p>
+            <p><strong>Address:</strong> {user.address ? `${user.address.street}, ${user.address.city}` : 'N/A'}</p>
+            <p><strong>Geo:</strong> {user.address ? `Lat: ${user.address.geo.lat}, Lng: ${user.address.geo.lng}` : 'N/A'}</p>
+            <Link to="/" className="text-blue-600 mt-4 inline-block">Back to Dashboard</Link>
+        </div>
+    );
+};
+
+export default UserDetails;
+
+
+<div className="container mt-4">
+    <div className="row">
+        {users.map(user => (
+            <div className="col-md-4 mb-3" key={user.id}>
+                <UserCard user={user} />
+            </div>
+        ))}
+    </div>
+</div>
+
+
+# User Dashboard App
+
+A simple User Dashboard built with React.js to demonstrate fetching API data, state management, routing, and responsive design.
+
+## Features
+- Fetch and display a list of users from `https://jsonplaceholder.typicode.com/users`.
+- View user details including address and geo-location.
+- Filter users by name.
+- Create a new user (client-side only).
+- Responsive layout using Tailwind CSS / Bootstrap.
+- State management using React Context.
+- Routing implemented with React Router DOM.
+
+## Tech Stack
+- React (hooks)
+- React Router DOM
+- Axios
+- Tailwind CSS / Bootstrap
+- JSONPlaceholder API
+
+## Setup Instructions
+1. Clone the repository:
+   ```bash
+   git clone <repo-url>
+   cd user-dashboard
+
+
+npm install
+
+npm start
+
+
+
+---
+
+## ✅ **Git Workflow Suggestions**
+1. Create meaningful commits, e.g.,
+   - `Initialize project and install dependencies`
+   - `Set up UserContext`
+   - `Create Dashboard with API fetching`
+   - `Add User Details page`
+   - `Implement responsive design with Tailwind`
+2. Push frequently and write clear commit messages.
+3. Share the GitHub repository link in your submission.
+
+---
+
+This covers everything — from setup, structure, code, styling, responsiveness, and documentation — to make your **React Frontend Intern Assignment** stand out.
+
+If you want, I can also:
+✔️ Generate the full code files ready to upload  
+✔️ Help with Tailwind config or Bootstrap setup  
+✔️ Review your GitHub structure before submission  
+Just say so!
